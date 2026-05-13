@@ -1,9 +1,13 @@
 // ============================================================
-// Core Types for Academic Internship LMS
+// Core Types for Academic Internship LMS — V2
 // ============================================================
 
 // --- Roles ---
 export type UserRole = 'super_admin' | 'teacher' | 'student';
+
+// --- Enums ---
+export type TopicStatus = 'completed' | 'in_progress' | 'upcoming' | 'locked';
+export type MaterialType = 'pdf' | 'doc' | 'ppt' | 'zip' | 'ebook' | 'link';
 
 // --- Base ---
 export interface BaseEntity {
@@ -66,6 +70,7 @@ export interface Student extends User {
   department: string;
   assignedTeacherId: string;
   assignedTeacherName: string;
+  assignedCourseIds: string[];
   coursesEnrolled: number;
   completionRate: number;
 }
@@ -79,6 +84,80 @@ export interface CreateStudentInput {
   batch: string;
   semester: number;
   department: string;
+  assignedTeacherId: string;
+  assignedCourseIds: string[];
+}
+
+// --- Course Module & Topic ---
+export interface CourseModule {
+  id: string;
+  courseId: string;
+  title: string;
+  description: string;
+  order: number;
+  topics: CourseTopic[];
+}
+
+export interface CourseTopic {
+  id: string;
+  moduleId: string;
+  title: string;
+  description: string;
+  order: number;
+  status: TopicStatus;
+  completedDate?: string;
+  teacherSummary?: string;
+  homework?: string;
+  teacherRemarks?: string;
+}
+
+export interface TopicProgress {
+  id: string;
+  topicId: string;
+  studentId: string;
+  status: TopicStatus;
+  completedDate?: string;
+  viewedAt?: string;
+}
+
+export interface TopicNote {
+  id: string;
+  topicId: string;
+  topicTitle: string;
+  courseId: string;
+  teacherId: string;
+  type: 'summary' | 'class_note' | 'homework' | 'preview';
+  content: string;
+  createdAt: string;
+}
+
+// --- Study Material ---
+export interface StudyMaterial extends BaseEntity {
+  courseId: string;
+  courseName: string;
+  moduleId: string;
+  moduleName: string;
+  topicId?: string;
+  topicTitle?: string;
+  title: string;
+  description: string;
+  type: MaterialType;
+  fileUrl: string;
+  fileSize: string;
+  uploadedBy: string;
+  uploadedByName: string;
+  downloadCount: number;
+}
+
+export interface CreateMaterialInput {
+  courseId: string;
+  moduleId: string;
+  topicId?: string;
+  title: string;
+  description: string;
+  type: MaterialType;
+  fileUrl: string;
+  fileSize: string;
 }
 
 // --- Course ---
@@ -94,6 +173,7 @@ export interface Course extends BaseEntity {
   teacherName: string;
   status: 'draft' | 'published' | 'archived';
   lessons: Lesson[];
+  modules: CourseModule[];
   progress?: number; // student-specific
 }
 
@@ -155,6 +235,14 @@ export interface CreateAssignmentInput {
 }
 
 // --- Quiz ---
+export interface QuizIntroduction {
+  topicSummary: string;
+  learningObjectives: string[];
+  keyPoints: string[];
+  difficulty: 'beginner' | 'intermediate' | 'advanced';
+  estimatedTime: string;
+}
+
 export interface Quiz extends BaseEntity {
   title: string;
   description: string;
@@ -168,6 +256,7 @@ export interface Quiz extends BaseEntity {
   status: 'draft' | 'active' | 'closed';
   attemptsCount: number;
   questions: QuizQuestion[];
+  introduction: QuizIntroduction;
 }
 
 export interface QuizQuestion {
@@ -198,6 +287,7 @@ export interface CreateQuizInput {
   duration: number;
   passingMarks: number;
   questions: Omit<QuizQuestion, 'id'>[];
+  introduction: QuizIntroduction;
 }
 
 // --- Attendance ---
@@ -232,6 +322,47 @@ export interface Certificate extends BaseEntity {
   downloadUrl: string;
 }
 
+// --- Enrollment ---
+export interface Enrollment extends BaseEntity {
+  studentId: string;
+  studentName: string;
+  studentEnrollmentNo: string;
+  courseId: string;
+  courseName: string;
+  batchId: string;
+  batchName: string;
+  teacherId: string;
+  teacherName: string;
+  status: 'active' | 'completed' | 'dropped';
+  enrolledDate: string;
+  completionRate: number;
+}
+
+export interface CreateEnrollmentInput {
+  studentId: string;
+  courseId: string;
+  batchId: string;
+}
+
+// --- Batch ---
+export interface Batch extends BaseEntity {
+  name: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  studentCount: number;
+  courseIds: string[];
+  status: 'active' | 'upcoming' | 'completed';
+}
+
+export interface CreateBatchInput {
+  name: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  courseIds: string[];
+}
+
 // --- Analytics ---
 export interface DashboardStats {
   totalTeachers: number;
@@ -240,6 +371,8 @@ export interface DashboardStats {
   activeAssignments: number;
   completionRate: number;
   averageScore: number;
+  totalEnrollments?: number;
+  activeBatches?: number;
 }
 
 export interface ChartData {

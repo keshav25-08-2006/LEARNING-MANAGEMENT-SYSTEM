@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/shared/page-header';
 import { DataTable, Column } from '@/components/shared/data-table';
@@ -10,6 +11,12 @@ import { Progress } from '@/components/ui/progress';
 import { getStudents } from '@/lib/mock-api';
 import { Student } from '@/types';
 import { useDebounce } from '@/hooks/use-utils';
+import { Button } from '@/components/ui/button';
+import { Plus } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { Edit, Trash } from 'lucide-react';
+import { deleteStudent } from '@/lib/mock-api';
 
 const columns: Column<Student>[] = [
   { key: 'name', title: 'Student', render: (s) => (
@@ -28,6 +35,12 @@ const columns: Column<Student>[] = [
       <span className="text-xs font-medium">{s.completionRate}%</span>
     </div>
   )},
+  { key: 'actions', title: 'Actions', render: (s) => (
+    <div className="flex items-center gap-2">
+      <Link href={`/admin/students/${s.id}/edit`} className="inline-flex items-center gap-2 text-sm text-primary"><Edit className="h-4 w-4" /> Edit</Link>
+      <button className="inline-flex items-center gap-2 text-sm text-destructive" onClick={() => (window as any).__deleteStudent?.(s.id)}><Trash className="h-4 w-4" /> Delete</button>
+    </div>
+  )},
 ];
 
 export default function AdminStudentsPage() {
@@ -41,9 +54,17 @@ export default function AdminStudentsPage() {
     queryFn: () => getStudents({ page, pageSize, search: debouncedSearch }),
   });
 
+  const qc = useQueryClient();
+  const del = useMutation({ mutationFn: (id: string) => deleteStudent(id), onSuccess: () => { toast.success('Student deleted'); qc.invalidateQueries(['students']); } });
+
+  // expose a small global handler used by the inline button render to avoid re-creating closures inside columns
+  (window as any).__deleteStudent = (id: string) => {
+    if (confirm('Delete this student? This action cannot be undone.')) del.mutate(id);
+  };
+
   return (
     <div>
-      <PageHeader title="Students" description="View all students across the platform" />
+      <PageHeader title="Students" description="Manage all students across the platform" actions={<Link href="/admin/students/create"><Button className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white gap-2"><Plus className="h-4 w-4" /> Create Student</Button></Link>} />
       <DataTable columns={columns} data={data?.data ?? []} total={data?.total ?? 0} page={page} pageSize={pageSize} totalPages={data?.totalPages ?? 1} isLoading={isLoading} searchPlaceholder="Search students..." onSearchChange={setSearch} onPageChange={setPage} onPageSizeChange={setPageSize} />
     </div>
   );
