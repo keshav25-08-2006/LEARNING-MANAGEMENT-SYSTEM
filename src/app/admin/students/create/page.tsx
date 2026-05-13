@@ -15,29 +15,32 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { createStudent } from '@/lib/mock-api';
 import { DEPARTMENTS, BATCHES } from '@/constants/navigation';
+import { mockTeachers } from '@/lib/mock-data';
+import { mockCourses } from '@/lib/mock-data';
 import { Loader2 } from 'lucide-react';
 
 const schema = z.object({
   name: z.string().min(2), email: z.string().email(), password: z.string().min(6),
   phone: z.string().min(10), enrollmentNo: z.string().min(3), batch: z.string().min(1),
   semester: z.coerce.number().min(1).max(8), department: z.string().min(1),
+  assignedTeacherId: z.string().min(1),
 });
 
-export default function CreateStudentPage() {
+export default function AdminCreateStudentPage() {
   const router = useRouter();
   const { register, handleSubmit, setValue, formState: { errors } } = useForm({ resolver: zodResolver(schema) });
   const mutation = useMutation({
-    mutationFn: createStudent,
-    onSuccess: () => { toast.success('Student created!'); router.push('/teacher/students'); },
+    mutationFn: (data: z.infer<typeof schema>) => createStudent({ ...data, assignedCourseIds: [] }),
+    onSuccess: () => { toast.success('Student created successfully!'); router.push('/admin/students'); },
   });
 
   return (
     <div>
-      <PageHeader title="Create Student" description="Register a new student" />
+      <PageHeader title="Create Student" description="Register a new student account" />
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         <Card className="max-w-2xl">
           <CardContent className="pt-6">
-            <form onSubmit={handleSubmit((d) => mutation.mutate(d as Parameters<typeof createStudent>[0]))} className="space-y-5">
+            <form onSubmit={handleSubmit((d) => mutation.mutate(d as z.infer<typeof schema>))} className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-2"><Label>Full Name</Label><Input {...register('name')} />{errors.name && <p className="text-xs text-destructive">{errors.name.message as string}</p>}</div>
                 <div className="space-y-2"><Label>Email</Label><Input {...register('email')} type="email" />{errors.email && <p className="text-xs text-destructive">{errors.email.message as string}</p>}</div>
@@ -48,11 +51,18 @@ export default function CreateStudentPage() {
               </div>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-2"><Label>Enrollment No</Label><Input {...register('enrollmentNo')} />{errors.enrollmentNo && <p className="text-xs text-destructive">{errors.enrollmentNo.message as string}</p>}</div>
-                <div className="space-y-2"><Label>Semester</Label><Input {...register('semester')} type="number" min={1} max={8} />{errors.semester && <p className="text-xs text-destructive">{errors.semester.message as string}</p>}</div>
+                <div className="space-y-2"><Label>Semester</Label><Input {...register('semester')} type="number" min={1} max={8} /></div>
               </div>
               <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Batch</Label><Select onValueChange={(v) => setValue('batch', v as string)}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent>{BATCHES.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select></div>
-                <div className="space-y-2"><Label>Department</Label><Select onValueChange={(v) => setValue('department', v as string)}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent>{DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent></Select></div>
+                <div className="space-y-2"><Label>Batch</Label><Select onValueChange={(v) => setValue('batch', v as string)}><SelectTrigger><SelectValue placeholder="Select batch" /></SelectTrigger><SelectContent>{BATCHES.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select></div>
+                <div className="space-y-2"><Label>Department</Label><Select onValueChange={(v) => setValue('department', v as string)}><SelectTrigger><SelectValue placeholder="Select department" /></SelectTrigger><SelectContent>{DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent></Select></div>
+              </div>
+              <div className="space-y-2">
+                <Label>Assign Teacher</Label>
+                <Select onValueChange={(v) => setValue('assignedTeacherId', v as string)}>
+                  <SelectTrigger><SelectValue placeholder="Select teacher" /></SelectTrigger>
+                  <SelectContent>{mockTeachers.filter(t => t.isActive).map((t) => <SelectItem key={t.id} value={t.id}>{t.name} — {t.department}</SelectItem>)}</SelectContent>
+                </Select>
               </div>
               <div className="flex gap-3">
                 <Button type="submit" className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white" disabled={mutation.isPending}>

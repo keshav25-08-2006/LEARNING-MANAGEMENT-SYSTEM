@@ -2,13 +2,14 @@
 
 import { motion } from 'framer-motion';
 
-interface PageHeaderProps {
+export interface PageHeaderProps {
   title: string;
   description?: string;
   children?: React.ReactNode;
+  actions?: React.ReactNode;
 }
 
-export function PageHeader({ title, description, children }: PageHeaderProps) {
+export function PageHeader({ title, description, children, actions }: PageHeaderProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: -10 }}
@@ -21,7 +22,7 @@ export function PageHeader({ title, description, children }: PageHeaderProps) {
           <p className="text-muted-foreground mt-1">{description}</p>
         )}
       </div>
-      {children && <div className="flex items-center gap-2">{children}</div>}
+      {(children || actions) && <div className="flex items-center gap-2">{actions}{children}</div>}
     </motion.div>
   );
 }

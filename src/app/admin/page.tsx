@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getDashboardStats, getAnnouncements } from '@/lib/mock-api';
 import { enrollmentChartData, courseCompletionData } from '@/lib/mock-data';
-import { Users, GraduationCap, BookOpen, FileText, TrendingUp, BarChart3 } from 'lucide-react';
+import { Users, GraduationCap, BookOpen, FileText, TrendingUp, BarChart3, ClipboardList, Package } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 
 export default function AdminDashboard() {
@@ -25,6 +25,10 @@ export default function AdminDashboard() {
         <StatCard title="Total Students" value={stats?.totalStudents ?? 0} icon={GraduationCap} color="blue" trend={{ value: 8, isPositive: true }} index={1} />
         <StatCard title="Active Courses" value={stats?.totalCourses ?? 0} icon={BookOpen} color="emerald" trend={{ value: 5, isPositive: true }} index={2} />
         <StatCard title="Assignments" value={stats?.activeAssignments ?? 0} icon={FileText} color="amber" index={3} />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+        <StatCard title="Total Enrollments" value={stats?.totalEnrollments ?? 0} icon={ClipboardList} color="violet" index={4} />
+        <StatCard title="Active Batches" value={stats?.activeBatches ?? 0} icon={Package} color="blue" index={5} />
       </div>
 
       {/* Charts */}

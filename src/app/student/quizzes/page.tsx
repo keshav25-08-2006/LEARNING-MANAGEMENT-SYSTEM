@@ -10,14 +10,29 @@ import { Progress } from '@/components/ui/progress';
 import { mockQuizzes } from '@/lib/mock-data';
 import { HelpCircle, Clock, CheckCircle2, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
+import { QuizIntro } from '@/components/shared/quiz-intro';
 
 export default function StudentQuizzesPage() {
   const [activeQuiz, setActiveQuiz] = useState<string | null>(null);
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [showIntro, setShowIntro] = useState(false);
 
   const quiz = mockQuizzes.find((q) => q.id === activeQuiz);
+
+
+  // Quiz Intro Screen
+  if (showIntro && quiz && quiz.introduction) {
+    return (
+      <div>
+        <PageHeader title="Quiz Preparation" description="Review before you begin">
+          <Button variant="outline" onClick={() => { setShowIntro(false); setActiveQuiz(null); }}>Back to Quizzes</Button>
+        </PageHeader>
+        <QuizIntro title={quiz.title} intro={quiz.introduction} totalQuestions={quiz.totalQuestions} totalMarks={quiz.totalMarks} onStart={() => setShowIntro(false)} />
+      </div>
+    );
+  }
 
   if (activeQuiz && quiz && !submitted) {
     const question = quiz.questions[currentQ];
@@ -93,7 +108,7 @@ export default function StudentQuizzesPage() {
                   <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {quiz.duration} min</span>
                   <span>{quiz.totalMarks} marks</span>
                 </div>
-                <Button size="sm" className="w-full bg-gradient-to-r from-violet-600 to-indigo-600 text-white" onClick={() => setActiveQuiz(quiz.id)}>
+                <Button size="sm" className="w-full bg-gradient-to-r from-violet-600 to-indigo-600 text-white" onClick={() => { setActiveQuiz(quiz.id); setShowIntro(true); }}>
                   Start Quiz
                 </Button>
               </CardContent>

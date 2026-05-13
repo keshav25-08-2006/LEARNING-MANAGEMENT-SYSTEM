@@ -1,17 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/shared/page-header';
 import { DataTable, Column } from '@/components/shared/data-table';
-import { Button } from '@/components/ui/button';
+
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { getStudents } from '@/lib/mock-api';
 import { Student } from '@/types';
-import { Plus } from 'lucide-react';
+
 import { useDebounce } from '@/hooks/use-utils';
 
 const columns: Column<Student>[] = [
@@ -41,9 +40,7 @@ export default function TeacherStudentsPage() {
 
   return (
     <div>
-      <PageHeader title="My Students" description="Students assigned to you">
-        <Link href="/teacher/students/create"><Button className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white"><Plus className="h-4 w-4 mr-2" /> Add Student</Button></Link>
-      </PageHeader>
+      <PageHeader title="My Students" description="Students assigned to your courses" />
       <DataTable columns={columns} data={data?.data ?? []} total={data?.total ?? 0} page={page} pageSize={pageSize} totalPages={data?.totalPages ?? 1} isLoading={isLoading} searchPlaceholder="Search students..." onSearchChange={setSearch} onPageChange={setPage} onPageSizeChange={setPageSize} />
     </div>
   );

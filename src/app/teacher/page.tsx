@@ -51,6 +51,34 @@ export default function TeacherDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Topic Progress Section */}
+      <div className="grid lg:grid-cols-3 gap-6 mt-6">
+        <Card className="border-amber-500/20 bg-amber-500/5">
+          <CardHeader><CardTitle className="text-base flex items-center gap-2"><div className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" /> Today&apos;s Topic</CardTitle></CardHeader>
+          <CardContent>
+            <p className="font-medium text-sm">CSS Flexbox & Grid</p>
+            <p className="text-xs text-muted-foreground mt-1">Module 1 · Getting Started with Web Dev</p>
+            <p className="text-xs text-amber-600 mt-2 italic">Currently covering Grid layout patterns.</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="text-base">Recently Completed</CardTitle></CardHeader>
+          <CardContent className="space-y-2">
+            {['CSS Fundamentals', 'HTML Forms & Inputs', 'Introduction to HTML5'].map((t, i) => (
+              <div key={i} className="flex items-center gap-2 text-sm"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t}</div>
+            ))}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="text-base">Pending Topics</CardTitle></CardHeader>
+          <CardContent className="space-y-2">
+            {['JavaScript Basics', 'Functions & Scope', 'DOM Manipulation'].map((t, i) => (
+              <div key={i} className="flex items-center gap-2 text-sm"><span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />{t}</div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
