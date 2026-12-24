@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 
 export function useDebounce<T>(value: T, delay: number = 300): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -10,21 +10,26 @@ export function useDebounce<T>(value: T, delay: number = 300): T {
 }
 
 export function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    if (media.matches !== matches) setMatches(media.matches);
-    const listener = () => setMatches(media.matches);
-    media.addEventListener('change', listener);
-    return () => media.removeEventListener('change', listener);
-  }, [matches, query]);
-  return matches;
+  const subscribe = useCallback(
+    (callback: () => void) => {
+      if (typeof window === 'undefined') return () => {};
+      const media = window.matchMedia(query);
+      media.addEventListener('change', callback);
+      return () => media.removeEventListener('change', callback);
+    },
+    [query],
+  );
+
+  const getSnapshot = () =>
+    typeof window !== 'undefined' ? window.matchMedia(query).matches : false;
+
+  return useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
 
-export function useMounted() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  return mounted;
+const emptySubscribe = () => () => {};
+
+export function useMounted(): boolean {
+  return useSyncExternalStore(emptySubscribe, () => true, () => false);
 }
 
 export function useLocalStorage<T>(key: string, initialValue: T) {
@@ -33,12 +38,22 @@ export function useLocalStorage<T>(key: string, initialValue: T) {
     try {
       const item = window.localStorage.getItem(key);
       return item ? JSON.parse(item) : initialValue;
-    } catch { return initialValue; }
+    } catch {
+      return initialValue;
+    }
   });
-  const setValue = useCallback((value: T | ((val: T) => T)) => {
-    const valueToStore = value instanceof Function ? value(storedValue) : value;
-    setStoredValue(valueToStore);
-    if (typeof window !== 'undefined') window.localStorage.setItem(key, JSON.stringify(valueToStore));
-  }, [key, storedValue]);
+
+  const setValue = useCallback(
+    (value: T | ((val: T) => T)) => {
+      const valueToStore =
+        value instanceof Function ? value(storedValue) : value;
+      setStoredValue(valueToStore);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(key, JSON.stringify(valueToStore));
+      }
+    },
+    [key, storedValue],
+  );
+
   return [storedValue, setValue] as const;
 }

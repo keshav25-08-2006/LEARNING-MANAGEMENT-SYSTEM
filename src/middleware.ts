@@ -12,12 +12,20 @@ export function middleware(request: NextRequest) {
   }
 
   // Allow static files and API routes
-  if (pathname.startsWith('/_next') || pathname.startsWith('/api') || pathname.includes('.')) {
+  if (
+    pathname.startsWith('/_next') ||
+    pathname.startsWith('/api') ||
+    pathname.includes('.')
+  ) {
     return NextResponse.next();
   }
 
-  // Check for auth token in cookies (in production, verify JWT)
-  // For this mock, we rely on client-side auth store
+  // Check for auth state via cookie
+  // Note: Zustand persist uses localStorage, which isn't accessible in middleware.
+  // For server-side protection, we'd check a cookie.
+  // For now, rely on client-side AuthGuard component for actual protection.
+  // This middleware blocks obviously wrong paths.
+
   return NextResponse.next();
 }
 

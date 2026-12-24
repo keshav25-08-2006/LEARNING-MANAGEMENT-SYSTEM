@@ -5,25 +5,41 @@ import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { PageHeader } from '@/components/shared/page-header';
 import { MaterialCard } from '@/components/shared/material-card';
+import { ErrorState } from '@/components/shared/error-state';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getStudyMaterials } from '@/lib/mock-api';
-import { Search } from 'lucide-react';
+import { getStudyMaterials } from '@/lib/api-service';
+import { Search, Loader2 } from 'lucide-react';
 import { MaterialType } from '@/types';
+import { useDebounce } from '@/hooks/use-utils';
 
 const typeFilters: { label: string; value: MaterialType | 'all' }[] = [
   { label: 'All Types', value: 'all' },
-  { label: 'PDF', value: 'pdf' }, { label: 'DOC', value: 'doc' },
-  { label: 'PPT', value: 'ppt' }, { label: 'ZIP', value: 'zip' },
-  { label: 'E-Book', value: 'ebook' }, { label: 'Link', value: 'link' },
+  { label: 'PDF', value: 'pdf' },
+  { label: 'Video', value: 'video' },
+  { label: 'PPT', value: 'presentation' },
+  { label: 'DOC', value: 'document' },
+  { label: 'ZIP', value: 'archive' },
+  { label: 'Image', value: 'image' },
 ];
 
 export default function StudentMaterialsPage() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
-  const { data } = useQuery({ queryKey: ['student-materials', search], queryFn: () => getStudyMaterials({ page: 1, pageSize: 50, search }) });
+  const debouncedSearch = useDebounce(search);
 
-  const filtered = (data?.data || []).filter(m => typeFilter === 'all' || m.type === typeFilter);
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['student-materials', debouncedSearch, typeFilter],
+    queryFn: () =>
+      getStudyMaterials({
+        page: 1,
+        pageSize: 50,
+        search: debouncedSearch,
+        ...(typeFilter !== 'all' ? { type: typeFilter } : {}),
+      }),
+  });
+
+  const materials = data?.data || [];
 
   return (
     <div>
@@ -36,18 +52,26 @@ export default function StudentMaterialsPage() {
         </div>
         <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v as string)}>
           <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
-          <SelectContent>{typeFilters.map(f => <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>)}</SelectContent>
+          <SelectContent>{typeFilters.map((f) => <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>)}</SelectContent>
         </Select>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-4">
-        {filtered.map((mat, i) => (
-          <motion.div key={mat.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-            <MaterialCard material={mat} showCourse />
-          </motion.div>
-        ))}
-        {filtered.length === 0 && <div className="col-span-2 text-center py-12 text-muted-foreground">No materials found.</div>}
-      </div>
+      {isError ? (
+        <ErrorState onRetry={() => refetch()} />
+      ) : isLoading ? (
+        <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-violet-500" /></div>
+      ) : (
+        <div className="grid md:grid-cols-2 gap-4">
+          {materials.map((mat, i) => (
+            <motion.div key={mat.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
+              <MaterialCard material={mat} showCourse />
+            </motion.div>
+          ))}
+          {materials.length === 0 && (
+            <div className="col-span-2 text-center py-12 text-muted-foreground">No materials found.</div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { GraduationCap, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { getApiErrorMessage } from '@/components/shared/error-state';
 import { UserRole } from '@/types';
 
 const loginSchema = z.object({
@@ -40,7 +41,7 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       const response = await loginApi(data.email, data.password);
-      login(response.user, response.token);
+      login(response.user, response.token, response.refreshToken);
       toast.success(`Welcome back, ${response.user.name}!`);
       const dashboards: Record<UserRole, string> = {
         super_admin: '/admin',
@@ -48,8 +49,8 @@ export default function LoginPage() {
         student: '/student',
       };
       router.push(dashboards[response.user.role]);
-    } catch {
-      toast.error('Invalid email or password');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Invalid email or password'));
     } finally {
       setIsLoading(false);
     }
@@ -145,9 +146,9 @@ export default function LoginPage() {
             <div className="mt-6 p-4 rounded-lg bg-muted/50 border border-dashed">
               <p className="text-xs font-medium text-muted-foreground mb-2">Demo Credentials</p>
               <div className="space-y-1 text-xs text-muted-foreground">
-                <p><span className="font-medium text-foreground">Admin:</span> admin@lms.com / admin123</p>
-                <p><span className="font-medium text-foreground">Teacher:</span> teacher@lms.com / teacher123</p>
-                <p><span className="font-medium text-foreground">Student:</span> student@lms.com / student123</p>
+                <p><span className="font-medium text-foreground">Admin:</span> admin@lms.com / password123</p>
+                <p><span className="font-medium text-foreground">Teacher:</span> dr.sharma@lms.com / password123</p>
+                <p><span className="font-medium text-foreground">Student:</span> rahul@lms.com / password123</p>
               </div>
             </div>
           </CardContent>
