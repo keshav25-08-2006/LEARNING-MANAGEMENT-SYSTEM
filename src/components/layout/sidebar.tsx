@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useSidebarStore } from '@/store/sidebar-store';
 import { useAuthStore } from '@/store/auth-store';
@@ -64,14 +64,17 @@ function SidebarContent() {
         <nav className="flex flex-col gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href + '/'));
+            const isRoot = item.href === '/admin' || item.href === '/teacher' || item.href === '/student';
+            const isActive = isRoot
+              ? pathname === item.href
+              : pathname === item.href || pathname.startsWith(item.href + '/');
             return (
               <Link key={item.href} href={item.href}>
                 <motion.div
                   whileHover={{ x: 2 }}
                   whileTap={{ scale: 0.98 }}
                   className={cn(
-                    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
+                    'relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
                     isActive
                       ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground',

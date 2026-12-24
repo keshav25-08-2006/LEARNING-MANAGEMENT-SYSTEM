@@ -1,82 +1,184 @@
-"use client";
+'use client';
 
 import { useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { PageHeader } from '@/components/shared/page-header';
+import { ErrorState, getApiErrorMessage } from '@/components/shared/error-state';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getStudentById, updateStudent } from '@/lib/mock-api';
+import { Switch } from '@/components/ui/switch';
+import { getStudentById, updateStudent } from '@/lib/api-service';
 import { DEPARTMENTS, BATCHES } from '@/constants/navigation';
-import { mockTeachers } from '@/lib/mock-data';
 import { Loader2 } from 'lucide-react';
 
 const schema = z.object({
-  name: z.string().min(2), email: z.string().email(), password: z.string().optional(),
-  phone: z.string().min(10), enrollmentNo: z.string().min(3), batch: z.string().min(1),
-  semester: z.coerce.number().min(1).max(8), department: z.string().min(1), assignedTeacherId: z.string().min(1),
+  name: z.string().min(2, 'Name is required'),
+  phone: z.string().optional(),
+  enrollmentNo: z.string().optional(),
+  batch: z.string().optional(),
+  semester: z.number().int().min(1).max(8).optional(),
+  department: z.string().optional(),
+  isActive: z.boolean(),
 });
+
+type EditStudentForm = z.infer<typeof schema>;
 
 export default function EditStudentPage() {
   const router = useRouter();
+  const qc = useQueryClient();
   const params = useParams() as { id?: string };
   const id = params?.id || '';
 
-  const { register, handleSubmit, setValue, formState: { errors } } = useForm({ resolver: zodResolver(schema) });
+  const { data: student, isLoading, isError, refetch } = useQuery({
+    queryKey: ['student', id],
+    queryFn: () => getStudentById(id),
+    enabled: Boolean(id),
+  });
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<EditStudentForm>({
+    resolver: zodResolver(schema),
+    defaultValues: { name: '', phone: '', enrollmentNo: '', batch: '', semester: 1, department: '', isActive: true },
+  });
 
   useEffect(() => {
-    if (!id) return;
-    getStudentById(id).then((s) => {
-      setValue('name', s.name);
-      setValue('email', s.email);
-      setValue('phone', s.phone || '');
-      setValue('enrollmentNo', s.enrollmentNo);
-      setValue('batch', s.batch);
-      setValue('semester', s.semester);
-      setValue('department', s.department);
-      setValue('assignedTeacherId', s.assignedTeacherId);
-    }).catch(() => toast.error('Failed to load student'));
-  }, [id, setValue]);
+    if (!student) return;
+    reset({
+      name: student.name,
+      phone: student.phone || '',
+      enrollmentNo: student.enrollmentNo || '',
+      batch: student.batch || '',
+      semester: student.semester || 1,
+      department: student.department || '',
+      isActive: student.isActive,
+    });
+  }, [student, reset]);
 
-  const mutation = useMutation({ mutationFn: (data: z.infer<typeof schema>) => updateStudent(id, data as any), onSuccess: () => { toast.success('Student updated'); router.push('/admin/students'); } });
+  const mutation = useMutation({
+    mutationFn: (data: EditStudentForm) => updateStudent(id, data),
+    onSuccess: () => {
+      toast.success('Student updated');
+      qc.invalidateQueries({ queryKey: ['students'] });
+      qc.invalidateQueries({ queryKey: ['student', id] });
+      router.push('/admin/students');
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update student')),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-40">
+        <Loader2 className="h-6 w-6 animate-spin text-violet-500" />
+      </div>
+    );
+  }
+
+  if (isError || !student) {
+    return (
+      <div>
+        <PageHeader title="Edit Student" description="Update student information" />
+        <ErrorState onRetry={() => refetch()} />
+      </div>
+    );
+  }
 
   return (
     <div>
-      <PageHeader title="Edit Student" description="Update student information" />
+      <PageHeader title="Edit Student" description={`Update account for ${student.email}`} />
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         <Card className="max-w-2xl">
           <CardContent className="pt-6">
-            <form onSubmit={handleSubmit((d) => mutation.mutate(d as any))} className="space-y-5">
+            <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Full Name</Label><Input {...register('name')} />{errors.name && <p className="text-xs text-destructive">{errors.name.message as string}</p>}</div>
-                <div className="space-y-2"><Label>Email</Label><Input {...register('email')} type="email" />{errors.email && <p className="text-xs text-destructive">{errors.email.message as string}</p>}</div>
+                <div className="space-y-2">
+                  <Label>Full Name</Label>
+                  <Input {...register('name')} />
+                  {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label>Email (read-only)</Label>
+                  <Input value={student.email} disabled className="opacity-60" />
+                </div>
               </div>
               <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Password (leave blank to keep current)</Label><Input {...register('password')} type="password" />{errors.password && <p className="text-xs text-destructive">{errors.password.message as string}</p>}</div>
-                <div className="space-y-2"><Label>Phone</Label><Input {...register('phone')} />{errors.phone && <p className="text-xs text-destructive">{errors.phone.message as string}</p>}</div>
+                <div className="space-y-2">
+                  <Label>Phone</Label>
+                  <Input {...register('phone')} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Enrollment No</Label>
+                  <Input {...register('enrollmentNo')} />
+                </div>
               </div>
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Enrollment No</Label><Input {...register('enrollmentNo')} />{errors.enrollmentNo && <p className="text-xs text-destructive">{errors.enrollmentNo.message as string}</p>}</div>
-                <div className="space-y-2"><Label>Semester</Label><Input {...register('semester')} type="number" min={1} max={8} /></div>
+              <div className="grid sm:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label>Semester</Label>
+                  <Input {...register('semester', { valueAsNumber: true })} type="number" min={1} max={8} />
+                  {errors.semester && <p className="text-xs text-destructive">{errors.semester.message}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label>Batch</Label>
+                  <Controller
+                    control={control}
+                    name="batch"
+                    render={({ field }) => (
+                      <Select value={field.value || ''} onValueChange={(v) => field.onChange(v as string)}>
+                        <SelectTrigger><SelectValue placeholder="Select batch" /></SelectTrigger>
+                        <SelectContent>
+                          {BATCHES.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+                          {field.value && !BATCHES.includes(field.value as (typeof BATCHES)[number]) && (
+                            <SelectItem value={field.value}>{field.value}</SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Department</Label>
+                  <Controller
+                    control={control}
+                    name="department"
+                    render={({ field }) => (
+                      <Select value={field.value || ''} onValueChange={(v) => field.onChange(v as string)}>
+                        <SelectTrigger><SelectValue placeholder="Select department" /></SelectTrigger>
+                        <SelectContent>
+                          {DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                          {field.value && !DEPARTMENTS.includes(field.value as (typeof DEPARTMENTS)[number]) && (
+                            <SelectItem value={field.value}>{field.value}</SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </div>
               </div>
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Batch</Label><Select onValueChange={(v) => setValue('batch', v as string)}><SelectTrigger><SelectValue placeholder="Select batch" /></SelectTrigger><SelectContent>{BATCHES.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select></div>
-                <div className="space-y-2"><Label>Department</Label><Select onValueChange={(v) => setValue('department', v as string)}><SelectTrigger><SelectValue placeholder="Select department" /></SelectTrigger><SelectContent>{DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent></Select></div>
-              </div>
-              <div className="space-y-2">
-                <Label>Assign Teacher</Label>
-                <Select onValueChange={(v) => setValue('assignedTeacherId', v as string)}>
-                  <SelectTrigger><SelectValue placeholder="Select teacher" /></SelectTrigger>
-                  <SelectContent>{mockTeachers.filter(t => t.isActive).map((t) => <SelectItem key={t.id} value={t.id}>{t.name} — {t.department}</SelectItem>)}</SelectContent>
-                </Select>
+              <div className="flex items-center justify-between rounded-lg border p-3">
+                <div>
+                  <Label>Active Account</Label>
+                  <p className="text-xs text-muted-foreground">Inactive students cannot log in.</p>
+                </div>
+                <Controller
+                  control={control}
+                  name="isActive"
+                  render={({ field }) => (
+                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                  )}
+                />
               </div>
               <div className="flex gap-3">
                 <Button type="submit" className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white" disabled={mutation.isPending}>
