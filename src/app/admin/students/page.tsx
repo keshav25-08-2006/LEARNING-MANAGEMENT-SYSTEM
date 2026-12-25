@@ -2,39 +2,27 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/shared/page-header';
 import { DataTable, Column } from '@/components/shared/data-table';
-import { ErrorState, getApiErrorMessage } from '@/components/shared/error-state';
+import { ErrorState } from '@/components/shared/error-state';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
-import { getStudents, deleteStudent } from '@/lib/api-service';
+import { getStudents } from '@/lib/api-service';
 import { Student } from '@/types';
 import { useDebounce } from '@/hooks/use-utils';
-import { Plus, Edit, Trash2 } from 'lucide-react';
+import { Plus, Edit } from 'lucide-react';
 
 export default function AdminStudentsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search);
-  const qc = useQueryClient();
-
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['students', page, pageSize, debouncedSearch],
     queryFn: () => getStudents({ page, pageSize, search: debouncedSearch }),
-  });
-
-  const delMutation = useMutation({
-    mutationFn: (id: string) => deleteStudent(id),
-    onSuccess: () => {
-      toast.success('Student deactivated');
-      qc.invalidateQueries({ queryKey: ['students'] });
-    },
-    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to deactivate student')),
   });
 
   const columns: Column<Student>[] = useMemo(
@@ -83,26 +71,13 @@ export default function AdminStudentsPage() {
         key: 'actions',
         title: 'Actions',
         render: (s) => (
-          <div className="flex items-center gap-2">
-            <Link href={`/admin/students/${s.id}/edit`} className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
-              <Edit className="h-3.5 w-3.5" /> Edit
-            </Link>
-            {s.isActive && (
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 text-sm text-destructive hover:underline"
-                onClick={() => {
-                  if (confirm(`Deactivate ${s.name}?`)) delMutation.mutate(s.id);
-                }}
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Deactivate
-              </button>
-            )}
-          </div>
+          <Link href={`/admin/students/${s.id}/edit`} className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+            <Edit className="h-3.5 w-3.5" /> Edit
+          </Link>
         ),
       },
     ],
-    [delMutation],
+    [],
   );
 
   return (

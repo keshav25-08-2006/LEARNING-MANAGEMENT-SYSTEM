@@ -2,6 +2,7 @@ import {
   LayoutDashboard, Users, GraduationCap, BookOpen, FileText,
   BarChart3, Settings, ClipboardList, CalendarCheck, HelpCircle,
   Award, UserCircle, PlayCircle, FolderOpen, Map, Layers, Package,
+  Archive as ArchiveIcon,
 } from 'lucide-react';
 
 export const ADMIN_NAV = [
@@ -11,6 +12,7 @@ export const ADMIN_NAV = [
   { title: 'Enrollments', href: '/admin/enrollments', icon: ClipboardList },
   { title: 'Courses', href: '/admin/courses', icon: BookOpen },
   { title: 'Batches', href: '/admin/batches', icon: Package },
+  { title: 'Archive', href: '/admin/archive', icon: ArchiveIcon },
   { title: 'Reports', href: '/admin/reports', icon: BarChart3 },
   { title: 'Settings', href: '/admin/settings', icon: Settings },
 ];
