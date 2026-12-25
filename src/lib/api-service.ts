@@ -25,6 +25,7 @@ import type {
   CreateStudentInput,
   UpdateStudentInput,
   CreateCourseInput,
+  UpdateCourseInput,
   CreateAssignmentInput,
   CreateQuizInput,
   StudyMaterial,
@@ -34,6 +35,7 @@ import type {
   UpdateEnrollmentInput,
   Batch,
   CreateBatchInput,
+  UpdateBatchInput,
   TopicNote,
   TopicStatus,
   ProgressStatus,
@@ -50,6 +52,8 @@ import type {
   AssignmentStatus,
   EnrollmentStatus,
   BatchStatus,
+  AdminArchive,
+  ArchivedRecordType,
   AttendanceStatus,
   SubmissionStatus,
   QuestionType,
@@ -796,7 +800,7 @@ export async function createCourse(input: CreateCourseInput): Promise<Course> {
   return mapCourse(extractData<RawCourse>(res));
 }
 
-export async function updateCourse(id: string, input: Partial<CreateCourseInput>): Promise<Course> {
+export async function updateCourse(id: string, input: UpdateCourseInput): Promise<Course> {
   const payload = {
     ...(input.title !== undefined ? { title: input.title } : {}),
     ...(input.description !== undefined ? { description: input.description } : {}),
@@ -804,6 +808,7 @@ export async function updateCourse(id: string, input: Partial<CreateCourseInput>
     ...(input.duration !== undefined ? { duration: input.duration } : {}),
     ...(input.thumbnail !== undefined ? { thumbnail: input.thumbnail } : {}),
     ...(input.status !== undefined ? { status: input.status.toUpperCase() } : {}),
+    ...(input.teacherId !== undefined ? { teacherId: input.teacherId } : {}),
   };
   const res = await api.patch(`/api/courses/${id}`, payload);
   return mapCourse(extractData<RawCourse>(res));
@@ -1262,13 +1267,13 @@ export async function createBatch(input: CreateBatchInput): Promise<Batch> {
   return mapBatch(extractData<RawBatch>(res));
 }
 
-export async function updateBatch(id: string, input: Partial<CreateBatchInput>): Promise<Batch> {
+export async function updateBatch(id: string, input: UpdateBatchInput): Promise<Batch> {
   const payload = {
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.description !== undefined ? { description: input.description } : {}),
-    ...(input.startDate ? { startDate: input.startDate } : {}),
-    ...(input.endDate ? { endDate: input.endDate } : {}),
-    ...(input.status ? { status: input.status.toUpperCase() } : {}),
+    ...(input.startDate !== undefined ? { startDate: input.startDate } : {}),
+    ...(input.endDate !== undefined ? { endDate: input.endDate } : {}),
+    ...(input.status !== undefined ? { status: input.status.toUpperCase() } : {}),
   };
   const res = await api.patch(`/api/batches/${id}`, payload);
   return mapBatch(extractData<RawBatch>(res));
@@ -1276,4 +1281,24 @@ export async function updateBatch(id: string, input: Partial<CreateBatchInput>):
 
 export async function deleteBatch(id: string): Promise<void> {
   await api.delete(`/api/batches/${id}`);
+}
+
+// ─── Admin Archive ───────────────────────────────────────────────
+export async function getAdminArchive(): Promise<AdminArchive> {
+  const res = await api.get('/api/admin/archive');
+  return extractData<AdminArchive>(res);
+}
+
+export async function permanentlyDeleteArchivedRecord(
+  type: ArchivedRecordType,
+  id: string,
+): Promise<void> {
+  await api.delete(`/api/admin/archive/${type}/${id}`);
+}
+
+export async function restoreArchivedRecord(
+  type: ArchivedRecordType,
+  id: string,
+): Promise<void> {
+  await api.post(`/api/admin/archive/${type}/${id}/restore`);
 }

@@ -16,9 +16,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { getStudentById, updateStudent } from '@/lib/api-service';
+import { getStudentById, updateStudent, deleteStudent } from '@/lib/api-service';
 import { DEPARTMENTS, BATCHES } from '@/constants/navigation';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Trash2 } from 'lucide-react';
 
 const schema = z.object({
   name: z.string().min(2, 'Name is required'),
@@ -77,6 +77,17 @@ export default function EditStudentPage() {
       router.push('/admin/students');
     },
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update student')),
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: () => deleteStudent(id),
+    onSuccess: () => {
+      toast.success('Student archived');
+      qc.invalidateQueries({ queryKey: ['students'] });
+      qc.removeQueries({ queryKey: ['student', id] });
+      router.push('/admin/students');
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to archive student')),
   });
 
   if (isLoading) {
@@ -180,11 +191,29 @@ export default function EditStudentPage() {
                   )}
                 />
               </div>
-              <div className="flex gap-3">
-                <Button type="submit" className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white" disabled={mutation.isPending}>
+              <div className="flex flex-wrap gap-3">
+                <Button type="submit" className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white" disabled={mutation.isPending || archiveMutation.isPending}>
                   {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Update Student
                 </Button>
                 <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="ml-auto"
+                  disabled={mutation.isPending || archiveMutation.isPending}
+                  onClick={() => {
+                    if (confirm(`Archive ${student.name}? They will be hidden from the student list, but their records will be preserved.`)) {
+                      archiveMutation.mutate();
+                    }
+                  }}
+                >
+                  {archiveMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <Trash2 className="h-4 w-4 mr-2" />
+                  )}
+                  Delete Student
+                </Button>
               </div>
             </form>
           </CardContent>

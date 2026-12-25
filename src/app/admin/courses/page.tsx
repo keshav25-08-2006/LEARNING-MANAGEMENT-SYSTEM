@@ -14,15 +14,17 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getCourses, createCourse, getTeachers, assignTeacherToCourse } from '@/lib/api-service';
+import { getCourses, createCourse, updateCourse, deleteCourse, getTeachers, assignTeacherToCourse } from '@/lib/api-service';
 import { COURSE_CATEGORIES } from '@/constants/navigation';
-import { Plus, Search, BookOpen, Users, Clock, Loader2 } from 'lucide-react';
+import { Plus, Search, BookOpen, Users, Clock, Loader2, Edit } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-utils';
+import { Course } from '@/types';
 
 export default function AdminCoursesPage() {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search);
   const [open, setOpen] = useState(false);
+  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
@@ -65,12 +67,68 @@ export default function AdminCoursesPage() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to create course')),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: () => {
+      if (!editingCourse) throw new Error('Select a course to edit');
+      return updateCourse(editingCourse.id, {
+        title,
+        description,
+        category,
+        duration,
+        status,
+        teacherId: teacherProfileId || 'none',
+      });
+    },
+    onSuccess: () => {
+      toast.success('Course updated');
+      qc.invalidateQueries({ queryKey: ['courses'] });
+      qc.invalidateQueries({ queryKey: ['dashboard-stats'] });
+      setOpen(false);
+      setEditingCourse(null);
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update course')),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (courseId: string) => deleteCourse(courseId),
+    onSuccess: () => {
+      toast.success('Course archived');
+      qc.invalidateQueries({ queryKey: ['courses'] });
+      qc.invalidateQueries({ queryKey: ['dashboard-stats'] });
+      setOpen(false);
+      setEditingCourse(null);
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to delete course')),
+  });
+
+  const openCreateDialog = () => {
+    setEditingCourse(null);
+    setTitle('');
+    setDescription('');
+    setCategory('');
+    setDuration('');
+    setStatus('draft');
+    setTeacherProfileId('');
+    setOpen(true);
+  };
+
+  const openEditDialog = (course: Course) => {
+    setEditingCourse(course);
+    setTitle(course.title);
+    setDescription(course.description);
+    setCategory(course.category);
+    setDuration(course.duration);
+    setStatus(course.status);
+    setTeacherProfileId(course.teacherId || 'none');
+    setOpen(true);
+  };
+
   const teachers = (teachersData?.data || []).filter((t) => t.teacherProfileId);
 
   return (
     <div>
       <PageHeader title="Courses" description="Manage all courses">
-        <Button className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white" onClick={() => setOpen(true)}>
+        <Button className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white" onClick={openCreateDialog}>
           <Plus className="h-4 w-4 mr-2" /> Create Course
         </Button>
       </PageHeader>
@@ -118,6 +176,14 @@ export default function AdminCoursesPage() {
                     <span className="flex items-center gap-1"><BookOpen className="h-3 w-3" /> {course.modulesCount} modules</span>
                     <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {course.duration || '—'}</span>
                   </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-4"
+                    onClick={() => openEditDialog(course)}
+                  >
+                    <Edit className="h-3.5 w-3.5 mr-2" /> Edit Course
+                  </Button>
                 </CardContent>
               </Card>
             </motion.div>
@@ -130,7 +196,7 @@ export default function AdminCoursesPage() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Create Course</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editingCourse ? 'Edit Course' : 'Create Course'}</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label>Title</Label>
@@ -147,6 +213,9 @@ export default function AdminCoursesPage() {
                   <SelectTrigger><SelectValue placeholder="Category" /></SelectTrigger>
                   <SelectContent>
                     {COURSE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                    {editingCourse?.category && !COURSE_CATEGORIES.includes(editingCourse.category as (typeof COURSE_CATEGORIES)[number]) && (
+                      <SelectItem value={editingCourse.category}>{editingCourse.category}</SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -169,7 +238,7 @@ export default function AdminCoursesPage() {
               </div>
               <div className="space-y-2">
                 <Label>Assign Teacher (optional)</Label>
-                <Select value={teacherProfileId} onValueChange={(v) => setTeacherProfileId(v as string)}>
+                <Select value={teacherProfileId || 'none'} onValueChange={(v) => setTeacherProfileId(v as string)}>
                   <SelectTrigger><SelectValue placeholder="Select teacher" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Unassigned</SelectItem>
@@ -185,11 +254,26 @@ export default function AdminCoursesPage() {
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button
               className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white"
-              disabled={!title.trim() || createMutation.isPending}
-              onClick={() => createMutation.mutate()}
+              disabled={!title.trim() || createMutation.isPending || updateMutation.isPending || deleteMutation.isPending}
+              onClick={() => editingCourse ? updateMutation.mutate() : createMutation.mutate()}
             >
-              {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Create Course
+              {(createMutation.isPending || updateMutation.isPending || deleteMutation.isPending) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              {editingCourse ? 'Save Changes' : 'Create Course'}
             </Button>
+            {editingCourse && (
+              <Button
+                variant="destructive"
+                disabled={createMutation.isPending || updateMutation.isPending || deleteMutation.isPending}
+                onClick={() => {
+                  if (confirm(`Delete ${editingCourse.title}? The course will be archived so student enrollments and course content are preserved.`)) {
+                    deleteMutation.mutate(editingCourse.id);
+                  }
+                }}
+              >
+                {deleteMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                Delete Course
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

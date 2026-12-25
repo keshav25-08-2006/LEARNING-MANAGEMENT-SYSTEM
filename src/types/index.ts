@@ -216,6 +216,10 @@ export interface CreateCourseInput {
   status?: 'draft' | 'published' | 'archived';
 }
 
+export interface UpdateCourseInput extends Partial<CreateCourseInput> {
+  teacherId?: string;
+}
+
 // --- Assignment ---
 export interface Assignment extends BaseEntity {
   title: string;
@@ -416,6 +420,29 @@ export interface CreateBatchInput {
   startDate?: string;
   endDate?: string;
   status?: BatchStatus;
+}
+
+export interface UpdateBatchInput {
+  name?: string;
+  description?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  status?: BatchStatus;
+}
+
+export type ArchivedRecordType = 'teacher' | 'student' | 'course';
+
+export interface ArchivedRecord {
+  id: string;
+  name: string;
+  detail: string;
+  archivedAt: string;
+}
+
+export interface AdminArchive {
+  teachers: ArchivedRecord[];
+  students: ArchivedRecord[];
+  courses: ArchivedRecord[];
 }
 
 // --- Analytics ---
