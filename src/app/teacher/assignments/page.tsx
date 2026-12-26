@@ -16,12 +16,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   getAssignments,
   createAssignment,
+  updateAssignment,
   getCourses,
   getAssignmentSubmissions,
   gradeSubmission,
 } from '@/lib/api-service';
 import { Assignment, AssignmentStatus } from '@/types';
-import { Plus, Calendar, Loader2, Eye, CheckCircle2 } from 'lucide-react';
+import { Plus, Calendar, Loader2, Eye, CheckCircle2, Pencil } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-utils';
 
 export default function TeacherAssignmentsPage() {
@@ -41,6 +42,22 @@ export default function TeacherAssignmentsPage() {
 
   const [reviewAssignment, setReviewAssignment] = useState<Assignment | null>(null);
   const [gradeDrafts, setGradeDrafts] = useState<Record<string, { marks: string; feedback: string }>>({});
+
+  const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editDueDate, setEditDueDate] = useState('');
+  const [editTotalMarks, setEditTotalMarks] = useState('100');
+  const [editStatus, setEditStatus] = useState<AssignmentStatus>('published');
+
+  const openEditAssignment = (a: Assignment) => {
+    setEditingAssignment(a);
+    setEditTitle(a.title);
+    setEditDescription(a.description || '');
+    setEditDueDate(a.dueDate || '');
+    setEditTotalMarks(String(a.totalMarks));
+    setEditStatus(a.status);
+  };
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['assignments', page, pageSize, debouncedSearch],
@@ -95,6 +112,24 @@ export default function TeacherAssignmentsPage() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to grade submission')),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      updateAssignment(editingAssignment!.id, {
+        title: editTitle,
+        description: editDescription,
+        dueDate: editDueDate || undefined,
+        totalMarks: Number(editTotalMarks) || 100,
+        status: editStatus,
+      }),
+    onSuccess: () => {
+      toast.success('Assignment updated!');
+      qc.invalidateQueries({ queryKey: ['assignments'] });
+      qc.invalidateQueries({ queryKey: ['teacher-stats'] });
+      setEditingAssignment(null);
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update assignment')),
+  });
+
   const columns: Column<Assignment>[] = useMemo(
     () => [
       {
@@ -140,9 +175,14 @@ export default function TeacherAssignmentsPage() {
         key: 'actions',
         title: 'Actions',
         render: (a) => (
-          <Button variant="outline" size="sm" className="gap-1" onClick={() => setReviewAssignment(a)}>
-            <Eye className="h-3.5 w-3.5" /> Submissions
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" className="gap-1" onClick={() => openEditAssignment(a)}>
+              <Pencil className="h-3.5 w-3.5" /> Edit
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1" onClick={() => setReviewAssignment(a)}>
+              <Eye className="h-3.5 w-3.5" /> Submissions
+            </Button>
+          </div>
         ),
       },
     ],
@@ -307,6 +347,53 @@ export default function TeacherAssignmentsPage() {
               })}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(editingAssignment)} onOpenChange={(v) => !v && setEditingAssignment(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit Assignment</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Title</Label>
+              <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Description</Label>
+              <Textarea value={editDescription} onChange={(e) => setEditDescription(e.target.value)} rows={3} />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-2">
+                <Label>Due Date</Label>
+                <Input type="date" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Total Marks</Label>
+                <Input type="number" min={1} value={editTotalMarks} onChange={(e) => setEditTotalMarks(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Status</Label>
+                <Select value={editStatus} onValueChange={(v) => setEditStatus(v as AssignmentStatus)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="draft">Draft</SelectItem>
+                    <SelectItem value="published">Published</SelectItem>
+                    <SelectItem value="closed">Closed</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingAssignment(null)}>Cancel</Button>
+            <Button
+              className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white"
+              disabled={!editTitle.trim() || updateMutation.isPending}
+              onClick={() => updateMutation.mutate()}
+            >
+              {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Save Changes
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

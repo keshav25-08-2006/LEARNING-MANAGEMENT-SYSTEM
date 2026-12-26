@@ -162,6 +162,18 @@ export function Header() {
           </PopoverContent>
         </Popover>
 
+        {role === 'super_admin' && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleLogout}
+            className="gap-2 text-red-500 hover:text-red-500"
+          >
+            <LogOut className="h-4 w-4" />
+            Logout
+          </Button>
+        )}
+
         <DropdownMenu>
           <DropdownMenuTrigger className="relative h-9 w-9 rounded-full cursor-pointer outline-none">
             <Avatar className="h-9 w-9">
