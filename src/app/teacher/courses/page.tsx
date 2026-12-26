@@ -14,9 +14,10 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getCourses, createCourse } from '@/lib/api-service';
+import { getCourses, createCourse, updateCourse } from '@/lib/api-service';
 import { COURSE_CATEGORIES } from '@/constants/navigation';
-import { Plus, BookOpen, Users, Clock, Loader2 } from 'lucide-react';
+import { Course } from '@/types';
+import { Plus, BookOpen, Users, Clock, Loader2, Pencil } from 'lucide-react';
 
 export default function TeacherCoursesPage() {
   const [open, setOpen] = useState(false);
@@ -25,7 +26,23 @@ export default function TeacherCoursesPage() {
   const [category, setCategory] = useState('');
   const [duration, setDuration] = useState('');
   const [status, setStatus] = useState<'draft' | 'published'>('draft');
+
+  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editCategory, setEditCategory] = useState('');
+  const [editDuration, setEditDuration] = useState('');
+  const [editStatus, setEditStatus] = useState<'draft' | 'published' | 'archived'>('draft');
   const qc = useQueryClient();
+
+  const openEditDialog = (course: Course) => {
+    setEditingCourse(course);
+    setEditTitle(course.title);
+    setEditDescription(course.description || '');
+    setEditCategory(course.category || '');
+    setEditDuration(course.duration || '');
+    setEditStatus(course.status);
+  };
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['teacher-courses'],
@@ -46,6 +63,24 @@ export default function TeacherCoursesPage() {
       setStatus('draft');
     },
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to create course')),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      updateCourse(editingCourse!.id, {
+        title: editTitle,
+        description: editDescription,
+        category: editCategory,
+        duration: editDuration,
+        status: editStatus,
+      }),
+    onSuccess: () => {
+      toast.success('Course updated!');
+      qc.invalidateQueries({ queryKey: ['teacher-courses'] });
+      qc.invalidateQueries({ queryKey: ['teacher-stats'] });
+      setEditingCourse(null);
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update course')),
   });
 
   return (
@@ -78,10 +113,15 @@ export default function TeacherCoursesPage() {
                   <CardTitle className="text-base mt-2">{course.title}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {course.enrolledCount}</span>
-                    <span className="flex items-center gap-1"><BookOpen className="h-3 w-3" /> {course.modulesCount} modules</span>
-                    <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {course.duration || '—'}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {course.enrolledCount}</span>
+                      <span className="flex items-center gap-1"><BookOpen className="h-3 w-3" /> {course.modulesCount} modules</span>
+                      <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {course.duration || '—'}</span>
+                    </div>
+                    <Button variant="outline" size="sm" className="gap-1" onClick={() => openEditDialog(course)}>
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -137,6 +177,56 @@ export default function TeacherCoursesPage() {
               onClick={() => createMutation.mutate()}
             >
               {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Create Course
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(editingCourse)} onOpenChange={(v) => !v && setEditingCourse(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit Course</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Title</Label>
+              <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Course title" />
+            </div>
+            <div className="space-y-2">
+              <Label>Description</Label>
+              <Textarea value={editDescription} onChange={(e) => setEditDescription(e.target.value)} rows={3} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Category</Label>
+                <Select value={editCategory} onValueChange={(v) => setEditCategory(v as string)}>
+                  <SelectTrigger><SelectValue placeholder="Category" /></SelectTrigger>
+                  <SelectContent>{COURSE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Duration</Label>
+                <Input value={editDuration} onChange={(e) => setEditDuration(e.target.value)} placeholder="e.g. 8 weeks" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Status</Label>
+              <Select value={editStatus} onValueChange={(v) => setEditStatus(v as 'draft' | 'published' | 'archived')}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="draft">Draft</SelectItem>
+                  <SelectItem value="published">Published</SelectItem>
+                  <SelectItem value="archived">Archived</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingCourse(null)}>Cancel</Button>
+            <Button
+              className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white"
+              disabled={!editTitle.trim() || updateMutation.isPending}
+              onClick={() => updateMutation.mutate()}
+            >
+              {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Save Changes
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,16 +1,37 @@
 'use client';
 
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '@/components/shared/page-header';
 import { StatCard } from '@/components/shared/stat-card';
 import { ErrorState } from '@/components/shared/error-state';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { getDashboardStats, getAnnouncements, getAssignments, getCourses } from '@/lib/api-service';
-import { GraduationCap, BookOpen, FileText, CalendarCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { getDashboardStats, getAnnouncements, getAssignments, getCourses, logoutApi } from '@/lib/api-service';
+import { useAuthStore } from '@/store/auth-store';
+import { GraduationCap, BookOpen, FileText, CalendarCheck, LogOut } from 'lucide-react';
 
 export default function TeacherDashboard() {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const { refreshToken, logout } = useAuthStore();
+
+  const handleLogout = async () => {
+    try {
+      if (refreshToken) {
+        await logoutApi(refreshToken);
+      }
+    } catch {
+      // Proceed with local logout even if token already expired
+    } finally {
+      logout();
+      qc.clear();
+      router.push('/login');
+    }
+  };
+
   const { data: stats, isError, refetch } = useQuery({ queryKey: ['teacher-stats'], queryFn: getDashboardStats });
   const { data: announcements = [] } = useQuery({ queryKey: ['announcements'], queryFn: getAnnouncements });
   const { data: assignmentsData } = useQuery({
@@ -25,7 +46,11 @@ export default function TeacherDashboard() {
   if (isError) {
     return (
       <div>
-        <PageHeader title="Dashboard" description="Welcome back! Here's your teaching overview." />
+        <PageHeader title="Dashboard" description="Welcome back! Here's your teaching overview.">
+        <Button variant="outline" className="gap-2 text-red-500 hover:text-red-600" onClick={handleLogout}>
+          <LogOut className="h-4 w-4" /> Logout
+        </Button>
+      </PageHeader>
         <ErrorState onRetry={() => refetch()} />
       </div>
     );
@@ -37,7 +62,11 @@ export default function TeacherDashboard() {
 
   return (
     <div>
-      <PageHeader title="Dashboard" description="Welcome back! Here's your teaching overview." />
+      <PageHeader title="Dashboard" description="Welcome back! Here's your teaching overview.">
+        <Button variant="outline" className="gap-2 text-red-500 hover:text-red-600" onClick={handleLogout}>
+          <LogOut className="h-4 w-4" /> Logout
+        </Button>
+      </PageHeader>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatCard title="My Students" value={stats?.totalStudents ?? 0} icon={GraduationCap} color="blue" index={0} />
         <StatCard title="Assigned Courses" value={stats?.totalCourses ?? 0} icon={BookOpen} color="violet" index={1} />

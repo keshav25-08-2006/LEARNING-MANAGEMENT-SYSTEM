@@ -13,9 +13,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getQuizzes, createQuiz, getCourses, getQuizAttempts } from '@/lib/api-service';
+import { getQuizzes, createQuiz, updateQuiz, getCourses, getQuizAttempts } from '@/lib/api-service';
 import { Quiz } from '@/types';
-import { Plus, Clock, HelpCircle, Trash2, Loader2, Eye } from 'lucide-react';
+import { Plus, Clock, HelpCircle, Trash2, Loader2, Eye, Pencil } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-utils';
 
 interface DraftQuestion {
@@ -48,6 +48,22 @@ export default function TeacherQuizzesPage() {
   const [questions, setQuestions] = useState<DraftQuestion[]>([emptyQuestion()]);
 
   const [attemptsQuiz, setAttemptsQuiz] = useState<Quiz | null>(null);
+
+  const [editingQuiz, setEditingQuiz] = useState<Quiz | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editDuration, setEditDuration] = useState('15');
+  const [editTotalMarks, setEditTotalMarks] = useState('10');
+  const [editPassingMarks, setEditPassingMarks] = useState('5');
+
+  const openEditQuiz = (q: Quiz) => {
+    setEditingQuiz(q);
+    setEditTitle(q.title);
+    setEditDescription(q.description || '');
+    setEditDuration(String(q.duration || 15));
+    setEditTotalMarks(String(q.totalMarks || 0));
+    setEditPassingMarks(String(q.passingMarks || 0));
+  };
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['quizzes', page, pageSize, debouncedSearch],
@@ -102,6 +118,23 @@ export default function TeacherQuizzesPage() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to create quiz')),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      updateQuiz(editingQuiz!.id, {
+        title: editTitle,
+        description: editDescription,
+        duration: Number(editDuration) || 15,
+        totalMarks: Number(editTotalMarks) || 0,
+        passingMarks: Number(editPassingMarks) || 0,
+      }),
+    onSuccess: () => {
+      toast.success('Quiz updated!');
+      qc.invalidateQueries({ queryKey: ['quizzes'] });
+      setEditingQuiz(null);
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update quiz')),
+  });
+
   const columns: Column<Quiz>[] = useMemo(
     () => [
       {
@@ -138,9 +171,14 @@ export default function TeacherQuizzesPage() {
         key: 'actions',
         title: 'Actions',
         render: (q) => (
-          <Button variant="outline" size="sm" className="gap-1" onClick={() => setAttemptsQuiz(q)}>
-            <Eye className="h-3.5 w-3.5" /> Attempts
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" className="gap-1" onClick={() => openEditQuiz(q)}>
+              <Pencil className="h-3.5 w-3.5" /> Edit
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1" onClick={() => setAttemptsQuiz(q)}>
+              <Eye className="h-3.5 w-3.5" /> Attempts
+            </Button>
+          </div>
         ),
       },
     ],
@@ -324,6 +362,46 @@ export default function TeacherQuizzesPage() {
               ))}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(editingQuiz)} onOpenChange={(v) => !v && setEditingQuiz(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit Quiz</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Title</Label>
+              <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Description</Label>
+              <Textarea value={editDescription} onChange={(e) => setEditDescription(e.target.value)} rows={2} />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-2">
+                <Label>Duration (min)</Label>
+                <Input type="number" min={1} value={editDuration} onChange={(e) => setEditDuration(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Total Marks</Label>
+                <Input type="number" min={0} value={editTotalMarks} onChange={(e) => setEditTotalMarks(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Passing Marks</Label>
+                <Input type="number" min={0} value={editPassingMarks} onChange={(e) => setEditPassingMarks(e.target.value)} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingQuiz(null)}>Cancel</Button>
+            <Button
+              className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white"
+              disabled={!editTitle.trim() || updateMutation.isPending}
+              onClick={() => updateMutation.mutate()}
+            >
+              {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Save Changes
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

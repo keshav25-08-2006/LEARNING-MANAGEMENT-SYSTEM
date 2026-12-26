@@ -834,9 +834,19 @@ export async function createModule(courseId: string, input: { title: string; des
   return mapModule(extractData<RawModule>(res), courseId);
 }
 
+export async function updateModule(id: string, input: { title?: string; description?: string; order?: number }): Promise<CourseModule> {
+  const res = await api.patch(`/api/modules/${id}`, input);
+  return mapModule(extractData<RawModule>(res), '');
+}
+
 export async function createTopic(moduleId: string, input: { title: string; description?: string; order?: number }): Promise<CourseTopic> {
   const res = await api.post(`/api/modules/${moduleId}/topics`, input);
   return mapTopic(extractData<RawTopic>(res), moduleId);
+}
+
+export async function updateTopic(id: string, input: { title?: string; description?: string; order?: number }): Promise<CourseTopic> {
+  const res = await api.patch(`/api/topics/${id}`, input);
+  return mapTopic(extractData<RawTopic>(res), '');
 }
 
 export async function updateTopicStatus(topicId: string, status: TopicStatus, summary?: string): Promise<void> {
@@ -1004,6 +1014,27 @@ export async function getQuizById(id: string): Promise<Quiz> {
 
 export async function createQuiz(input: CreateQuizInput): Promise<Quiz> {
   const res = await api.post('/api/quizzes', input);
+  return mapQuiz(extractData<RawQuiz>(res));
+}
+
+export async function updateQuiz(
+  id: string,
+  input: {
+    title?: string;
+    description?: string;
+    duration?: number;
+    totalMarks?: number;
+    passingMarks?: number;
+  },
+): Promise<Quiz> {
+  const payload = {
+    ...(input.title !== undefined ? { title: input.title } : {}),
+    ...(input.description !== undefined ? { description: input.description } : {}),
+    ...(input.duration !== undefined ? { duration: Number(input.duration) } : {}),
+    ...(input.totalMarks !== undefined ? { totalMarks: Number(input.totalMarks) } : {}),
+    ...(input.passingMarks !== undefined ? { passingMarks: Number(input.passingMarks) } : {}),
+  };
+  const res = await api.patch(`/api/quizzes/${id}`, payload);
   return mapQuiz(extractData<RawQuiz>(res));
 }
 
