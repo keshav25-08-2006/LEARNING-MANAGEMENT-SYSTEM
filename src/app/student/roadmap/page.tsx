@@ -54,7 +54,7 @@ export default function StudentRoadmapPage() {
       <div className="mb-6 max-w-sm">
         <Label className="mb-2 block text-xs text-muted-foreground">Select Course</Label>
         <Select value={activeCourseId} onValueChange={(v) => setSelectedCourseId(v as string)}>
-          <SelectTrigger><SelectValue placeholder="Choose a course..." /></SelectTrigger>
+          <SelectTrigger><SelectValue placeholder="Choose a course...">{courses.find((course) => course.id === activeCourseId)?.title}</SelectValue></SelectTrigger>
           <SelectContent>
             {courses.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
           </SelectContent>

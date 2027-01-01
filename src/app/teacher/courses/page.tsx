@@ -17,9 +17,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getCourses, createCourse, updateCourse } from '@/lib/api-service';
 import { COURSE_CATEGORIES } from '@/constants/navigation';
 import { Course } from '@/types';
-import { Plus, BookOpen, Users, Clock, Loader2, Pencil } from 'lucide-react';
+import { Plus, BookOpen, Users, Clock, Loader2, Pencil, Search } from 'lucide-react';
+import { useDebounce } from '@/hooks/use-utils';
 
 export default function TeacherCoursesPage() {
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -45,8 +48,8 @@ export default function TeacherCoursesPage() {
   };
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['teacher-courses'],
-    queryFn: () => getCourses({ page: 1, pageSize: 50 }),
+    queryKey: ['teacher-courses', debouncedSearch],
+    queryFn: () => getCourses({ page: 1, pageSize: 50, search: debouncedSearch }),
   });
 
   const createMutation = useMutation({
@@ -91,6 +94,17 @@ export default function TeacherCoursesPage() {
         </Button>
       </PageHeader>
 
+      <div className="relative mb-6 max-w-md">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          aria-label="Search my courses"
+          placeholder="Search my courses..."
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="pl-9"
+        />
+      </div>
+
       {isError ? (
         <ErrorState onRetry={() => refetch()} />
       ) : isLoading ? (
@@ -128,7 +142,7 @@ export default function TeacherCoursesPage() {
             </motion.div>
           ))}
           {data?.data.length === 0 && (
-            <p className="col-span-full text-center text-muted-foreground py-12">No courses assigned yet.</p>
+            <p className="col-span-full text-center text-muted-foreground py-12">{search ? 'No courses match your search.' : 'No courses assigned yet.'}</p>
           )}
         </div>
       )}

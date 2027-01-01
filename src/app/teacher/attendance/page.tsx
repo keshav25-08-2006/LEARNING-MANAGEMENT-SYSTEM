@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { getEnrollments, getCourses, getAttendanceRecords, markAttendance } from '@/lib/api-service';
+import { getCourseEnrollments, getCourses, getAttendanceRecords, markAttendance } from '@/lib/api-service';
 import { AttendanceStatus } from '@/types';
 import { Check, X, Clock, Save, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
@@ -39,7 +39,7 @@ export default function TeacherAttendancePage() {
 
   const { data: enrollmentsData, isLoading: loadingStudents } = useQuery({
     queryKey: ['attendance-enrollments', activeCourseId],
-    queryFn: () => getEnrollments({ page: 1, pageSize: 100, courseId: activeCourseId }),
+    queryFn: () => getCourseEnrollments(activeCourseId),
     enabled: Boolean(activeCourseId),
   });
 
@@ -90,7 +90,10 @@ export default function TeacherAttendancePage() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to save attendance')),
   });
 
-  const students = enrollmentsData?.data || [];
+  const students = (enrollmentsData || []).map((enrollment) => ({
+    ...enrollment,
+    studentName: enrollment.studentName || 'Student name unavailable',
+  }));
   const markedCount = Object.keys(attendance).length;
 
   if (coursesError) {
@@ -123,7 +126,7 @@ export default function TeacherAttendancePage() {
           className="w-[180px]"
         />
         <Select value={activeCourseId} onValueChange={(v) => setSelectedCourseId(v as string)}>
-          <SelectTrigger className="w-[280px]"><SelectValue placeholder="Select course" /></SelectTrigger>
+          <SelectTrigger className="w-[280px]"><SelectValue placeholder="Select course">{courses.find((course) => course.id === activeCourseId)?.title}</SelectValue></SelectTrigger>
           <SelectContent>
             {courses.map((c) => (
               <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
@@ -133,7 +136,7 @@ export default function TeacherAttendancePage() {
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Enrolled Students</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">Students</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           {loadingStudents && (
             <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-violet-500" /></div>
@@ -149,11 +152,11 @@ export default function TeacherAttendancePage() {
               <div className="flex items-center gap-3">
                 <Avatar className="h-8 w-8">
                   <AvatarFallback className="text-xs bg-blue-500/10 text-blue-600">
-                    {enr.studentName.split(' ').map((n) => n[0]).join('').slice(0, 2)}
+                    {(enr.studentName || 'Student').split(' ').map((n) => n[0]).join('').slice(0, 2)}
                   </AvatarFallback>
                 </Avatar>
                 <div>
-                  <p className="text-sm font-medium">{enr.studentName}</p>
+                  <p className="text-sm font-medium">{enr.studentName || 'Student name unavailable'}</p>
                   <p className="text-xs text-muted-foreground">{enr.studentEnrollmentNo || enr.studentEmail}</p>
                 </div>
               </div>
@@ -182,7 +185,7 @@ export default function TeacherAttendancePage() {
             </motion.div>
           ))}
           {!loadingStudents && students.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-6">No enrolled students found for this course.</p>
+            <p className="text-sm text-muted-foreground text-center py-6">No students are enrolled in this course.</p>
           )}
         </CardContent>
       </Card>

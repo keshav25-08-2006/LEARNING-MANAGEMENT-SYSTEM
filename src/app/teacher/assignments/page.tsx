@@ -17,12 +17,13 @@ import {
   getAssignments,
   createAssignment,
   updateAssignment,
+  deleteAssignment,
   getCourses,
   getAssignmentSubmissions,
   gradeSubmission,
 } from '@/lib/api-service';
 import { Assignment, AssignmentStatus } from '@/types';
-import { Plus, Calendar, Loader2, Eye, CheckCircle2, Pencil } from 'lucide-react';
+import { Plus, Calendar, Loader2, Eye, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-utils';
 
 export default function TeacherAssignmentsPage() {
@@ -130,6 +131,16 @@ export default function TeacherAssignmentsPage() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update assignment')),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: deleteAssignment,
+    onSuccess: () => {
+      toast.success('Assignment deleted');
+      qc.invalidateQueries({ queryKey: ['assignments'] });
+      qc.invalidateQueries({ queryKey: ['teacher-stats'] });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to delete assignment')),
+  });
+
   const columns: Column<Assignment>[] = useMemo(
     () => [
       {
@@ -182,11 +193,14 @@ export default function TeacherAssignmentsPage() {
             <Button variant="outline" size="sm" className="gap-1" onClick={() => setReviewAssignment(a)}>
               <Eye className="h-3.5 w-3.5" /> Submissions
             </Button>
+            <Button variant="outline" size="sm" className="gap-1 text-destructive" disabled={deleteMutation.isPending} onClick={() => { if (confirm(`Delete assignment "${a.title}" and its submissions?`)) deleteMutation.mutate(a.id); }}>
+              <Trash2 className="h-3.5 w-3.5" /> Delete
+            </Button>
           </div>
         ),
       },
     ],
-    [],
+    [deleteMutation],
   );
 
   const courses = coursesData?.data || [];
@@ -224,7 +238,7 @@ export default function TeacherAssignmentsPage() {
             <div className="space-y-2">
               <Label>Course</Label>
               <Select value={courseId} onValueChange={(v) => setCourseId(v as string)}>
-                <SelectTrigger><SelectValue placeholder="Select course" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Select course">{courses.find((course) => course.id === courseId)?.title}</SelectValue></SelectTrigger>
                 <SelectContent>
                   {courses.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
                 </SelectContent>

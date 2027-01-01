@@ -251,6 +251,8 @@ interface RawEnrollment {
   enrolledAt: string;
   student?: {
     enrollmentNo?: string | null;
+    name?: string;
+    email?: string;
     user?: { id: string; name: string; email?: string };
   };
   course?: {
@@ -610,8 +612,8 @@ function mapEnrollment(e: RawEnrollment): Enrollment {
   return {
     id: e.id,
     studentId: e.studentId,
-    studentName: e.student?.user?.name || '',
-    studentEmail: e.student?.user?.email || '',
+    studentName: e.student?.user?.name || e.student?.name || '',
+    studentEmail: e.student?.user?.email || e.student?.email || '',
     studentEnrollmentNo: e.student?.enrollmentNo || '',
     courseId: e.courseId,
     courseName: e.course?.title || '',
@@ -839,6 +841,10 @@ export async function updateModule(id: string, input: { title?: string; descript
   return mapModule(extractData<RawModule>(res), '');
 }
 
+export async function deleteModule(id: string): Promise<void> {
+  await api.delete(`/api/modules/${id}`);
+}
+
 export async function createTopic(moduleId: string, input: { title: string; description?: string; order?: number }): Promise<CourseTopic> {
   const res = await api.post(`/api/modules/${moduleId}/topics`, input);
   return mapTopic(extractData<RawTopic>(res), moduleId);
@@ -968,6 +974,10 @@ export async function updateAssignment(id: string, input: Partial<CreateAssignme
   return mapAssignment(extractData<RawAssignment>(res));
 }
 
+export async function deleteAssignment(id: string): Promise<void> {
+  await api.delete(`/api/assignments/${id}`);
+}
+
 export async function submitAssignment(id: string, input: { content?: string; fileUrl?: string }): Promise<void> {
   await api.post(`/api/assignments/${id}/submit`, input);
 }
@@ -1025,6 +1035,7 @@ export async function updateQuiz(
     duration?: number;
     totalMarks?: number;
     passingMarks?: number;
+    questions?: CreateQuizInput['questions'];
   },
 ): Promise<Quiz> {
   const payload = {
@@ -1033,9 +1044,14 @@ export async function updateQuiz(
     ...(input.duration !== undefined ? { duration: Number(input.duration) } : {}),
     ...(input.totalMarks !== undefined ? { totalMarks: Number(input.totalMarks) } : {}),
     ...(input.passingMarks !== undefined ? { passingMarks: Number(input.passingMarks) } : {}),
+    ...(input.questions !== undefined ? { questions: input.questions } : {}),
   };
   const res = await api.patch(`/api/quizzes/${id}`, payload);
   return mapQuiz(extractData<RawQuiz>(res));
+}
+
+export async function deleteQuiz(id: string): Promise<void> {
+  await api.delete(`/api/quizzes/${id}`);
 }
 
 export async function startQuizAttempt(quizId: string): Promise<{ attempt: QuizAttempt; questions: QuizQuestion[] }> {
@@ -1176,6 +1192,10 @@ export async function downloadCertificate(id: string): Promise<Certificate> {
   return mapCertificate(extractData<RawCertificate>(res));
 }
 
+export async function deleteCertificate(id: string): Promise<void> {
+  await api.delete(`/api/certificates/${id}`);
+}
+
 // ─── Notifications / Announcements ──────────────────────────────
 export async function getAnnouncements(): Promise<Announcement[]> {
   const res = await api.get('/api/notifications');
@@ -1247,6 +1267,12 @@ export async function getEnrollments(
   const res = await api.get('/api/enrollments', { params: toQueryParams({ ...params }) });
   const data = extractData<RawPaginated<RawEnrollment>>(res);
   return { ...data, data: (data.data || []).map(mapEnrollment) };
+}
+
+export async function getCourseEnrollments(courseId: string): Promise<Enrollment[]> {
+  const res = await api.get(`/api/enrollments/course/${courseId}`);
+  const data = extractData<RawEnrollment[]>(res);
+  return (Array.isArray(data) ? data : []).map(mapEnrollment);
 }
 
 export async function createEnrollment(input: CreateEnrollmentInput): Promise<Enrollment> {
