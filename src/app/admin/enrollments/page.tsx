@@ -200,7 +200,7 @@ export default function EnrollmentsPage() {
             <div className="space-y-2">
               <Label>Student</Label>
               <Select value={selectedStudentId} onValueChange={(v) => setSelectedStudentId(v as string)}>
-                <SelectTrigger><SelectValue placeholder="Select student" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Select student">{students.find((student) => student.studentProfileId === selectedStudentId)?.name}</SelectValue></SelectTrigger>
                 <SelectContent>
                   {students.map((s) => (
                     <SelectItem key={s.studentProfileId!} value={s.studentProfileId!}>
@@ -213,7 +213,7 @@ export default function EnrollmentsPage() {
             <div className="space-y-2">
               <Label>Course</Label>
               <Select value={selectedCourseId} onValueChange={(v) => setSelectedCourseId(v as string)}>
-                <SelectTrigger><SelectValue placeholder="Select course" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Select course">{courses.find((course) => course.id === selectedCourseId)?.title}</SelectValue></SelectTrigger>
                 <SelectContent>
                   {courses.map((c) => (
                     <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>

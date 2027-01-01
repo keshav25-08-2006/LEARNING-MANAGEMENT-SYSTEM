@@ -19,13 +19,14 @@ import {
   getCourseModules,
   createModule,
   updateModule,
+  deleteModule,
   createTopic,
   updateTopic,
   updateTopicStatus,
   addTopicNote,
 } from '@/lib/api-service';
 import { CourseModule, CourseTopic, TopicStatus } from '@/types';
-import { CheckCircle2, ChevronDown, Unlock, Lock, BookOpen, Plus, Loader2, MessageSquare, Pencil } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Unlock, Lock, BookOpen, Plus, Loader2, MessageSquare, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -165,6 +166,15 @@ export default function TeacherTopicsPage() {
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update topic')),
   });
 
+  const deleteModuleMutation = useMutation({
+    mutationFn: deleteModule,
+    onSuccess: () => {
+      toast.success('Module deleted');
+      qc.invalidateQueries({ queryKey: ['modules', activeCourseId] });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to delete module')),
+  });
+
   if (coursesError) {
     return (
       <div>
@@ -191,7 +201,7 @@ export default function TeacherTopicsPage() {
       <div className="mb-6 max-w-sm">
         <Label className="mb-2 block text-xs text-muted-foreground">Select Course</Label>
         <Select value={activeCourseId} onValueChange={(v) => { setSelectedCourseId(v as string); setExpandedTopic(null); }}>
-          <SelectTrigger><SelectValue placeholder="Choose a course..." /></SelectTrigger>
+          <SelectTrigger><SelectValue placeholder="Choose a course...">{courses.find((course) => course.id === activeCourseId)?.title}</SelectValue></SelectTrigger>
           <SelectContent>
             {courses.map((c) => (
               <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
@@ -226,6 +236,9 @@ export default function TeacherTopicsPage() {
                       <div className="flex items-center gap-2">
                         <Button variant="outline" size="sm" className="gap-1" onClick={() => openEditModule(mod)}>
                           <Pencil className="h-3.5 w-3.5" /> Edit
+                        </Button>
+                        <Button variant="outline" size="sm" className="gap-1 text-destructive" disabled={deleteModuleMutation.isPending} onClick={() => { if (confirm(`Delete module "${mod.title}" and its topics?`)) deleteModuleMutation.mutate(mod.id); }}>
+                          <Trash2 className="h-3.5 w-3.5" /> Delete
                         </Button>
                         <Button variant="outline" size="sm" className="gap-1" onClick={() => setTopicDialogModuleId(mod.id)}>
                           <Plus className="h-3.5 w-3.5" /> Add Topic

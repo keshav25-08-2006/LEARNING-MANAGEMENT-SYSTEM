@@ -12,9 +12,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getCertificates, createCertificate, getEnrollments, downloadCertificate } from '@/lib/api-service';
+import { getCertificates, createCertificate, deleteCertificate, getCourses, getCourseEnrollments, downloadCertificate } from '@/lib/api-service';
 import { Certificate } from '@/types';
-import { Award, Download, Plus, Loader2 } from 'lucide-react';
+import { Award, Download, Plus, Loader2, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 function openPrintableCertificate(cert: Certificate) {
@@ -51,6 +51,7 @@ export default function TeacherCertificatesPage() {
   const [open, setOpen] = useState(false);
   const [enrollmentId, setEnrollmentId] = useState('');
   const [grade, setGrade] = useState('A');
+  const [studentSearch, setStudentSearch] = useState('');
   const qc = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -58,13 +59,15 @@ export default function TeacherCertificatesPage() {
     queryFn: () => getCertificates({ page: 1, pageSize: 50 }),
   });
 
-  const { data: enrollmentsData } = useQuery({
-    queryKey: ['enrollments-for-cert'],
-    queryFn: () => getEnrollments({ page: 1, pageSize: 100 }),
+  const { data: enrollments = [], isLoading: loadingEnrollments } = useQuery({
+    queryKey: ['teacher-enrollments-for-cert'],
+    queryFn: async () => {
+      const courses = await getCourses({ page: 1, pageSize: 100 });
+      const courseEnrollments = await Promise.all(courses.data.map((course) => getCourseEnrollments(course.id)));
+      return courseEnrollments.flat();
+    },
     enabled: open,
   });
-
-  const enrollments = enrollmentsData?.data || [];
 
   const createMutation = useMutation({
     mutationFn: () => {
@@ -96,6 +99,19 @@ export default function TeacherCertificatesPage() {
     }
   };
 
+  const deleteMutation = useMutation({
+    mutationFn: deleteCertificate,
+    onSuccess: () => {
+      toast.success('Certificate deleted');
+      qc.invalidateQueries({ queryKey: ['certificates'] });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to delete certificate')),
+  });
+
+  const certificates = (data?.data || []).filter((cert) =>
+    (cert.studentName || '').toLocaleLowerCase().includes(studentSearch.trim().toLocaleLowerCase()),
+  );
+
   return (
     <div>
       <PageHeader title="Certificates" description="Issue and manage course completion certificates">
@@ -104,13 +120,18 @@ export default function TeacherCertificatesPage() {
         </Button>
       </PageHeader>
 
+      <div className="relative mb-5 max-w-sm">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input aria-label="Search certificates by student name" placeholder="Search by student name..." value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} className="pl-9" />
+      </div>
+
       {isError ? (
         <ErrorState onRetry={() => refetch()} />
       ) : isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-violet-500" /></div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {data?.data.map((cert, i) => (
+          {certificates.map((cert, i) => (
             <motion.div key={cert.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
               <Card className="hover:shadow-lg transition-all">
                 <CardContent className="pt-6">
@@ -130,15 +151,20 @@ export default function TeacherCertificatesPage() {
                     <span>{cert.certificateNo}</span>
                     <span>{cert.issuedDate}</span>
                   </div>
-                  <Button variant="outline" className="w-full" size="sm" onClick={() => handleDownload(cert)}>
-                    <Download className="h-3 w-3 mr-2" /> Download / Print
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button variant="outline" className="flex-1" size="sm" onClick={() => handleDownload(cert)}>
+                      <Download className="h-3 w-3 mr-2" /> Download / Print
+                    </Button>
+                    <Button variant="outline" size="sm" className="text-destructive" aria-label={`Delete certificate for ${cert.studentName || 'student'}`} disabled={deleteMutation.isPending} onClick={() => { if (confirm(`Delete certificate ${cert.certificateNo}?`)) deleteMutation.mutate(cert.id); }}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             </motion.div>
           ))}
-          {data?.data.length === 0 && (
-            <p className="col-span-full text-center text-muted-foreground py-12">No certificates issued yet.</p>
+          {certificates.length === 0 && (
+            <p className="col-span-full text-center text-muted-foreground py-12">{studentSearch ? 'No certificates found for that student.' : 'No certificates issued yet.'}</p>
           )}
         </div>
       )}
@@ -149,8 +175,8 @@ export default function TeacherCertificatesPage() {
           <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label>Enrollment (Student — Course)</Label>
-              <Select value={enrollmentId} onValueChange={(v) => setEnrollmentId(v as string)}>
-                <SelectTrigger><SelectValue placeholder="Select enrollment" /></SelectTrigger>
+              <Select value={enrollmentId} onValueChange={(v) => setEnrollmentId(v as string)} disabled={loadingEnrollments}>
+                <SelectTrigger><SelectValue placeholder="Select enrollment">{(() => { const selected = enrollments.find((enrollment) => enrollment.id === enrollmentId); return selected ? `${selected.studentName} — ${selected.courseName}` : undefined; })()}</SelectValue></SelectTrigger>
                 <SelectContent>
                   {enrollments.map((e) => (
                     <SelectItem key={e.id} value={e.id}>
@@ -159,6 +185,8 @@ export default function TeacherCertificatesPage() {
                   ))}
                 </SelectContent>
               </Select>
+              {loadingEnrollments && <p className="text-xs text-muted-foreground">Loading your course enrollments…</p>}
+              {!loadingEnrollments && enrollments.length === 0 && <p className="text-xs text-muted-foreground">No students are enrolled in your courses.</p>}
             </div>
             <div className="space-y-2">
               <Label>Grade</Label>

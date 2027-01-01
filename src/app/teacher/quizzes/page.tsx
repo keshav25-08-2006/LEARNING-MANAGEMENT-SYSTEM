@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getQuizzes, createQuiz, updateQuiz, getCourses, getQuizAttempts } from '@/lib/api-service';
+import { getQuizzes, createQuiz, updateQuiz, deleteQuiz, getQuizById, getCourses, getQuizAttempts } from '@/lib/api-service';
 import { Quiz } from '@/types';
 import { Plus, Clock, HelpCircle, Trash2, Loader2, Eye, Pencil } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-utils';
@@ -55,14 +55,27 @@ export default function TeacherQuizzesPage() {
   const [editDuration, setEditDuration] = useState('15');
   const [editTotalMarks, setEditTotalMarks] = useState('10');
   const [editPassingMarks, setEditPassingMarks] = useState('5');
+  const [editQuestions, setEditQuestions] = useState<DraftQuestion[]>([emptyQuestion()]);
 
-  const openEditQuiz = (q: Quiz) => {
+  const openEditQuiz = async (q: Quiz) => {
     setEditingQuiz(q);
     setEditTitle(q.title);
     setEditDescription(q.description || '');
     setEditDuration(String(q.duration || 15));
     setEditTotalMarks(String(q.totalMarks || 0));
     setEditPassingMarks(String(q.passingMarks || 0));
+    setEditQuestions([emptyQuestion()]);
+    try {
+      const fullQuiz = await getQuizById(q.id);
+      setEditQuestions(fullQuiz.questions.length ? fullQuiz.questions.map((question) => ({
+        question: question.question,
+        options: [question.options[0] || '', question.options[1] || '', question.options[2] || '', question.options[3] || ''],
+        correctIndex: Math.max(0, question.options.indexOf(question.correctAnswer || '')),
+        marks: question.marks,
+      })) : [emptyQuestion()]);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to load quiz questions'));
+    }
   };
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -126,6 +139,11 @@ export default function TeacherQuizzesPage() {
         duration: Number(editDuration) || 15,
         totalMarks: Number(editTotalMarks) || 0,
         passingMarks: Number(editPassingMarks) || 0,
+        questions: editQuestions.filter((q) => q.question.trim()).map((q, idx) => ({
+          question: q.question.trim(), options: q.options.filter((option) => option.trim()),
+          correctAnswer: q.options[q.correctIndex] || q.options.find((option) => option.trim()) || '',
+          type: 'MULTIPLE_CHOICE', marks: Number(q.marks) || 1, order: idx + 1,
+        })),
       }),
     onSuccess: () => {
       toast.success('Quiz updated!');
@@ -133,6 +151,15 @@ export default function TeacherQuizzesPage() {
       setEditingQuiz(null);
     },
     onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to update quiz')),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteQuiz,
+    onSuccess: () => {
+      toast.success('Quiz deleted');
+      qc.invalidateQueries({ queryKey: ['quizzes'] });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to delete quiz')),
   });
 
   const columns: Column<Quiz>[] = useMemo(
@@ -178,11 +205,14 @@ export default function TeacherQuizzesPage() {
             <Button variant="outline" size="sm" className="gap-1" onClick={() => setAttemptsQuiz(q)}>
               <Eye className="h-3.5 w-3.5" /> Attempts
             </Button>
+            <Button variant="outline" size="sm" className="gap-1 text-destructive" disabled={deleteMutation.isPending} onClick={() => { if (confirm(`Delete quiz "${q.title}" and its attempts?`)) deleteMutation.mutate(q.id); }}>
+              <Trash2 className="h-3.5 w-3.5" /> Delete
+            </Button>
           </div>
         ),
       },
     ],
-    [],
+    [deleteMutation],
   );
 
   const courses = coursesData?.data || [];
@@ -221,7 +251,7 @@ export default function TeacherQuizzesPage() {
               <div className="space-y-2">
                 <Label>Course</Label>
                 <Select value={courseId} onValueChange={(v) => setCourseId(v as string)}>
-                  <SelectTrigger><SelectValue placeholder="Select course" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Select course">{courses.find((course) => course.id === courseId)?.title}</SelectValue></SelectTrigger>
                   <SelectContent>
                     {courses.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
                   </SelectContent>
@@ -390,6 +420,15 @@ export default function TeacherQuizzesPage() {
                 <Label>Passing Marks</Label>
                 <Input type="number" min={0} value={editPassingMarks} onChange={(e) => setEditPassingMarks(e.target.value)} />
               </div>
+            </div>
+            <div className="space-y-3 border-t pt-4">
+              <div className="flex items-center justify-between"><Label>Questions</Label><Button type="button" variant="outline" size="sm" onClick={() => setEditQuestions((current) => [...current, emptyQuestion()])}><Plus className="h-3.5 w-3.5 mr-1" /> Add Question</Button></div>
+              {editQuestions.map((question, index) => <div key={index} className="rounded-lg border p-3 space-y-2">
+                <div className="flex items-center justify-between"><Label>Question {index + 1}</Label>{editQuestions.length > 1 && <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setEditQuestions((current) => current.filter((_, i) => i !== index))}><Trash2 className="h-4 w-4" /></Button>}</div>
+                <Textarea value={question.question} onChange={(e) => setEditQuestions((current) => current.map((item, i) => i === index ? { ...item, question: e.target.value } : item))} placeholder="Enter question" rows={2} />
+                <div className="grid sm:grid-cols-2 gap-2">{question.options.map((option, optionIndex) => <div key={optionIndex} className="flex items-center gap-2"><input type="radio" name={`edit-correct-${index}`} checked={question.correctIndex === optionIndex} onChange={() => setEditQuestions((current) => current.map((item, i) => i === index ? { ...item, correctIndex: optionIndex } : item))} aria-label={`Option ${optionIndex + 1} is correct`} /><Input value={option} onChange={(e) => setEditQuestions((current) => current.map((item, i) => i === index ? { ...item, options: item.options.map((value, oi) => oi === optionIndex ? e.target.value : value) as DraftQuestion['options'] } : item))} placeholder={`Option ${optionIndex + 1}`} /></div>)}</div>
+                <div className="w-28"><Label className="text-xs">Marks</Label><Input type="number" min={1} value={question.marks} onChange={(e) => setEditQuestions((current) => current.map((item, i) => i === index ? { ...item, marks: Number(e.target.value) } : item))} /></div>
+              </div>)}
             </div>
           </div>
           <DialogFooter>

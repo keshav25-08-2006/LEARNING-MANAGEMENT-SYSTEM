@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { useTheme } from 'next-themes';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +7,6 @@ import { useAuthStore } from '@/store/auth-store';
 import { useSidebarStore } from '@/store/sidebar-store';
 import { logoutApi, getAnnouncements, markNotificationRead } from '@/lib/api-service';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -20,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Bell, LogOut, Menu, Moon, Search, Settings, Sun, User, CheckCheck } from 'lucide-react';
+import { Bell, LogOut, Menu, Moon, Settings, Sun, User, CheckCheck } from 'lucide-react';
 import { useMounted } from '@/hooks/use-utils';
 
 export function Header() {
@@ -30,7 +28,6 @@ export function Header() {
   const router = useRouter();
   const mounted = useMounted();
   const qc = useQueryClient();
-  const [searchValue, setSearchValue] = useState('');
 
   const { data: notifications = [] } = useQuery({
     queryKey: ['header-notifications'],
@@ -64,15 +61,6 @@ export function Header() {
     }
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = searchValue.trim();
-    if (!q) return;
-    if (role === 'super_admin') router.push('/admin/courses');
-    else if (role === 'teacher') router.push('/teacher/courses');
-    else router.push('/student/courses');
-  };
-
   const profileHref = role === 'student' ? '/student/profile' : role === 'super_admin' ? '/admin/settings' : '/teacher';
   const settingsHref = role === 'super_admin' ? '/admin/settings' : role === 'student' ? '/student/profile' : '/teacher';
 
@@ -86,16 +74,6 @@ export function Header() {
       >
         <Menu className="h-5 w-5" />
       </Button>
-
-      <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Search courses..."
-          value={searchValue}
-          onChange={(e) => setSearchValue(e.target.value)}
-          className="pl-9 bg-muted/50 border-0 focus-visible:ring-1 focus-visible:ring-violet-500/50"
-        />
-      </form>
 
       <div className="flex items-center gap-2 ml-auto">
         {mounted && (

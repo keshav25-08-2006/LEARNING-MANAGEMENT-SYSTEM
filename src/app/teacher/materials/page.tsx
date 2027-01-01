@@ -138,7 +138,7 @@ export default function TeacherMaterialsPage() {
             <div className="space-y-2">
               <Label>Course</Label>
               <Select value={courseId} onValueChange={(v) => setCourseId(v as string)}>
-                <SelectTrigger><SelectValue placeholder="Select course" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Select course">{courses.find((course) => course.id === courseId)?.title}</SelectValue></SelectTrigger>
                 <SelectContent>
                   {courses.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
                 </SelectContent>
